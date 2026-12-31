@@ -41,4 +41,6 @@ class Category(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="categories")
-    transactions: Mapped[list[Transaction]] = relationship(back_populates="category")
+    transactions: Mapped[list[Transaction]] = relationship(
+        back_populates="category", passive_deletes=True
+    )

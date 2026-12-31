@@ -46,6 +46,14 @@ reales en Git.
   devuelve un JWT con expiración de 30 minutos.
 - `GET /auth/me`: ejemplo de ruta protegida; requiere `Authorization: Bearer <token>`.
 
+## Cuentas, categorías y transacciones
+
+Los endpoints `/accounts`, `/categories` y `/transactions` ofrecen `POST`, `GET` de
+colección, `GET /{id}`, `PATCH /{id}` y `DELETE /{id}`. Todas estas rutas requieren JWT;
+las consultas y modificaciones se limitan al usuario autenticado. Las transacciones
+validan montos positivos y que la cuenta y la categoría pertenezcan al usuario.
+Los errores HTTP, de validación y de integridad usan una respuesta JSON consistente.
+
 ## Cómo ejecutarlo
 
     uv sync
