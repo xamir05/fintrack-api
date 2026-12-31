@@ -22,6 +22,21 @@ def test_settings_reads_dotenv_and_environment_override(tmp_path, monkeypatch):
     assert Settings().database_url == environment_url
 
 
+def test_settings_normalizes_managed_postgres_urls():
+    assert (
+        Settings(
+            database_url="postgresql://user:pass@db.example.com/fintrack"
+        ).database_url
+        == "postgresql+psycopg://user:pass@db.example.com/fintrack"
+    )
+    assert (
+        Settings(
+            database_url="postgres://user:pass@db.example.com/fintrack"
+        ).database_url
+        == "postgresql+psycopg://user:pass@db.example.com/fintrack"
+    )
+
+
 def test_initial_migration_creates_all_tables(tmp_path, monkeypatch):
     database_url = f"sqlite:///{tmp_path / 'migration.db'}"
     monkeypatch.setenv("DATABASE_URL", database_url)

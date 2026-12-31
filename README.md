@@ -105,3 +105,27 @@ necesita PostgreSQL activo. La suite genera un informe de cobertura y falla si b
 GitHub Actions ejecuta Ruff y `pytest --cov` en cada push y pull request. Al integrar
 cambios en `main`, construye la imagen y la publica en GitHub Container Registry como
 `ghcr.io/xamir05/fintrack-api`.
+
+## Producción con Render
+
+El Blueprint [render.yaml](./render.yaml) configura un servicio Docker y PostgreSQL
+administrado. Conecta el repositorio en Render y aplica el Blueprint; revisa los planes
+y costos que Render muestre antes de crear recursos. Render genera `SECRET_KEY`, enlaza
+`DATABASE_URL` con la base de datos y ejecuta `alembic upgrade head` antes de cada
+despliegue. La app escucha el puerto `PORT` que asigna el proveedor.
+
+Define `CORS_ORIGINS` en Render como una lista separada por comas de orígenes completos,
+por ejemplo `https://app.example.com,https://admin.example.com`. El valor vacío no
+habilita solicitudes cross-origin y los comodines se rechazan. Las URLs `postgres://`
+y `postgresql://` de bases administradas se normalizan al driver psycopg instalado.
+
+```mermaid
+flowchart LR
+    Client[Cliente] --> API[Render Web Service]
+    API --> DB[(Render PostgreSQL)]
+    Repo[GitHub] --> Actions[GitHub Actions]
+    Actions --> GHCR[GHCR]
+    Repo --> API
+```
+
+La URL pública se asigna al crear el servicio; añádela aquí después del despliegue.

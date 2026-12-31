@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.main import app
+from app.main import create_app
 from app.models import Base
 
 
@@ -13,6 +13,7 @@ from app.models import Base
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "test-secret-key-with-enough-length")
     get_settings.cache_clear()
+    test_app = create_app()
 
     engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
 
@@ -28,12 +29,12 @@ def client(tmp_path, monkeypatch):
         with Session(engine) as session:
             yield session
 
-    app.dependency_overrides[get_db] = override_get_db
+    test_app.dependency_overrides[get_db] = override_get_db
     try:
-        with TestClient(app) as test_client:
+        with TestClient(test_app) as test_client:
             yield test_client
     finally:
-        app.dependency_overrides.clear()
+        test_app.dependency_overrides.clear()
         engine.dispose()
         get_settings.cache_clear()
 
