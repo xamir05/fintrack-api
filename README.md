@@ -76,6 +76,8 @@ La documentación interactiva queda en http://127.0.0.1:8000/docs
 
 ## Tests
 
-    uv run pytest
+    uv run pytest --cov
 
-La prueba de migración usa una base SQLite temporal aislada; no necesita PostgreSQL activo.
+Cada prueba usa una base SQLite temporal aislada con claves foráneas habilitadas; no
+necesita PostgreSQL activo. La suite genera un informe de cobertura y falla si baja del
+80%. La configuración aplica cobertura automáticamente también al ejecutar `uv run pytest`.

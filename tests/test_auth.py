@@ -2,36 +2,6 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-
-from app.core.config import get_settings
-from app.core.database import get_db
-from app.main import app
-from app.models import Base
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("SECRET_KEY", "test-secret-key-with-enough-length")
-    get_settings.cache_clear()
-
-    engine = create_engine(f"sqlite:///{tmp_path / 'auth.db'}")
-    Base.metadata.create_all(engine)
-
-    def override_get_db():
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_db] = override_get_db
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
-        engine.dispose()
-        get_settings.cache_clear()
 
 
 def test_register_login_and_protect_current_user(client):

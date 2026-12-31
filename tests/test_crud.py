@@ -1,60 +1,9 @@
 import csv
 from io import StringIO
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
-from app.core.database import get_db
-from app.main import app
-from app.models import Base
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("SECRET_KEY", "test-secret-key-with-enough-length")
-    get_settings.cache_clear()
-
-    engine = create_engine(f"sqlite:///{tmp_path / 'crud.db'}")
-
-    @event.listens_for(engine, "connect")
-    def enable_sqlite_foreign_keys(connection, record):
-        cursor = connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-
-    Base.metadata.create_all(engine)
-
-    def override_get_db():
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_db] = override_get_db
-    try:
-        with TestClient(app) as test_client:
-            yield test_client
-    finally:
-        app.dependency_overrides.clear()
-        engine.dispose()
-        get_settings.cache_clear()
-
-
-def create_user_headers(client, email):
-    client.post(
-        "/auth/register",
-        json={"email": email, "password": "correct-horse"},
-    )
-    login = client.post(
-        "/auth/login",
-        data={"username": email, "password": "correct-horse"},
-    )
-    return {"Authorization": f"Bearer {login.json()['access_token']}"}
-
-
-def test_accounts_categories_and_transactions_crud(client):
-    headers = create_user_headers(client, "crud@example.com")
+def test_accounts_categories_and_transactions_crud(client, create_user_headers):
+    headers = create_user_headers("crud@example.com")
     account_response = client.post(
         "/accounts",
         headers=headers,
@@ -154,9 +103,11 @@ def test_accounts_categories_and_transactions_crud(client):
     )
 
 
-def test_users_cannot_access_or_reassign_each_others_records(client):
-    owner_headers = create_user_headers(client, "owner@example.com")
-    other_headers = create_user_headers(client, "other@example.com")
+def test_users_cannot_access_or_reassign_each_others_records(
+    client, create_user_headers
+):
+    owner_headers = create_user_headers("owner@example.com")
+    other_headers = create_user_headers("other@example.com")
 
     owner_account = client.post(
         "/accounts",
@@ -248,8 +199,8 @@ def test_users_cannot_access_or_reassign_each_others_records(client):
     assert invalid_reassignment.status_code == 404
 
 
-def test_crud_validation_errors_have_consistent_shape(client):
-    headers = create_user_headers(client, "validation@example.com")
+def test_crud_validation_errors_have_consistent_shape(client, create_user_headers):
+    headers = create_user_headers("validation@example.com")
     response = client.post(
         "/transactions",
         headers=headers,
@@ -266,8 +217,8 @@ def test_crud_validation_errors_have_consistent_shape(client):
     assert response.json()["error"]["message"] == "Request validation failed"
 
 
-def test_transaction_filters_pagination_and_csv_export(client):
-    headers = create_user_headers(client, "reports@example.com")
+def test_transaction_filters_pagination_and_csv_export(client, create_user_headers):
+    headers = create_user_headers("reports@example.com")
     account = client.post(
         "/accounts",
         headers=headers,

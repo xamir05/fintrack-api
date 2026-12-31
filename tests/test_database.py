@@ -46,6 +46,14 @@ def test_initial_migration_creates_all_tables(tmp_path, monkeypatch):
             "categories",
             "users",
         }
+        transaction_indexes = {
+            index["name"] for index in inspector.get_indexes("transactions")
+        }
+        assert {
+            "ix_transactions_user_category",
+            "ix_transactions_user_occurred_at",
+            "ix_transactions_user_type",
+        } <= transaction_indexes
     finally:
         if engine is not None:
             engine.dispose()
