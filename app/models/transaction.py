@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     String,
     Uuid,
@@ -32,6 +33,9 @@ class Transaction(Base):
             "transaction_type IN ('income', 'expense')",
             name="ck_transactions_transaction_type",
         ),
+        Index("ix_transactions_user_occurred_at", "user_id", "occurred_at"),
+        Index("ix_transactions_user_category", "user_id", "category_id"),
+        Index("ix_transactions_user_type", "user_id", "transaction_type"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

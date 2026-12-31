@@ -1,10 +1,20 @@
+from datetime import UTC, datetime, time
+from math import ceil
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models import Account, Category, Transaction
-from app.schemas.transactions import TransactionCreate, TransactionUpdate
+from app.schemas.transactions import (
+    DateRange,
+    TransactionCreate,
+    TransactionFilters,
+    TransactionPage,
+    TransactionQuery,
+    TransactionUpdate,
+)
 
 
 def _account_belongs_to_user(db: Session, user_id: UUID, account_id: UUID) -> bool:
@@ -29,6 +39,30 @@ def _category_belongs_to_user(db: Session, user_id: UUID, category_id: UUID) -> 
     )
 
 
+def date_filter_conditions(
+    user_id: UUID, filters: DateRange
+) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = [Transaction.user_id == user_id]
+    if filters.start_date is not None:
+        start = datetime.combine(filters.start_date, time.min, tzinfo=UTC)
+        conditions.append(Transaction.occurred_at >= start)
+    if filters.end_date is not None:
+        end = datetime.combine(filters.end_date, time.max, tzinfo=UTC)
+        conditions.append(Transaction.occurred_at <= end)
+    return conditions
+
+
+def transaction_filter_conditions(
+    user_id: UUID, filters: TransactionFilters
+) -> list[ColumnElement[bool]]:
+    conditions = date_filter_conditions(user_id, filters)
+    if filters.category_id is not None:
+        conditions.append(Transaction.category_id == filters.category_id)
+    if filters.transaction_type is not None:
+        conditions.append(Transaction.transaction_type == filters.transaction_type)
+    return conditions
+
+
 def create_transaction(
     db: Session, user_id: UUID, data: TransactionCreate
 ) -> Transaction | None:
@@ -45,11 +79,39 @@ def create_transaction(
     return transaction
 
 
-def list_transactions(db: Session, user_id: UUID) -> list[Transaction]:
+def list_transactions(
+    db: Session, user_id: UUID, query: TransactionQuery
+) -> TransactionPage:
+    conditions = transaction_filter_conditions(user_id, query)
+    total = (
+        db.scalar(select(func.count()).select_from(Transaction).where(*conditions)) or 0
+    )
+    items = list(
+        db.scalars(
+            select(Transaction)
+            .where(*conditions)
+            .order_by(Transaction.occurred_at.desc(), Transaction.id)
+            .limit(query.limit)
+            .offset(query.offset)
+        )
+    )
+    return TransactionPage(
+        items=items,
+        total=total,
+        limit=query.limit,
+        offset=query.offset,
+        page=query.offset // query.limit + 1,
+        total_pages=ceil(total / query.limit),
+    )
+
+
+def export_transactions(
+    db: Session, user_id: UUID, filters: TransactionFilters
+) -> list[Transaction]:
     return list(
         db.scalars(
             select(Transaction)
-            .where(Transaction.user_id == user_id)
+            .where(*transaction_filter_conditions(user_id, filters))
             .order_by(Transaction.occurred_at.desc(), Transaction.id)
         )
     )

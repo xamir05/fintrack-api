@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -44,3 +44,37 @@ class TransactionPublic(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class DateRange(BaseModel):
+    start_date: date | None = None
+    end_date: date | None = None
+
+    @model_validator(mode="after")
+    def validate_date_range(self) -> "DateRange":
+        if (
+            self.start_date is not None
+            and self.end_date is not None
+            and self.start_date > self.end_date
+        ):
+            raise ValueError("start_date must be on or before end_date")
+        return self
+
+
+class TransactionFilters(DateRange):
+    category_id: UUID | None = None
+    transaction_type: Literal["income", "expense"] | None = None
+
+
+class TransactionQuery(TransactionFilters):
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+
+class TransactionPage(BaseModel):
+    items: list[TransactionPublic]
+    total: int
+    limit: int
+    offset: int
+    page: int
+    total_pages: int

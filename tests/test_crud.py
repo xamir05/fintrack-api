@@ -1,3 +1,6 @@
+import csv
+from io import StringIO
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
@@ -103,7 +106,7 @@ def test_accounts_categories_and_transactions_crud(client):
     assert transaction_response.status_code == 201
     transaction_id = transaction_response.json()["id"]
     assert transaction_response.json()["amount"] == "1250.50"
-    assert len(client.get("/transactions", headers=headers).json()) == 1
+    assert client.get("/transactions", headers=headers).json()["total"] == 1
     assert (
         client.get(f"/transactions/{transaction_id}", headers=headers).status_code
         == 200
@@ -188,7 +191,15 @@ def test_users_cannot_access_or_reassign_each_others_records(client):
 
     assert client.get("/accounts", headers=owner_headers).json() == [owner_account]
     assert client.get("/categories", headers=owner_headers).json() == [owner_category]
-    assert client.get("/transactions", headers=owner_headers).json() == []
+    assert client.get("/transactions", headers=owner_headers).json()["items"] == []
+    assert (
+        client.get("/reports/spending-by-category", headers=owner_headers).json() == []
+    )
+    empty_summary = client.get(
+        "/reports/monthly-summary?year=2026&month=3", headers=owner_headers
+    ).json()
+    assert empty_summary["income"] == "0.00"
+    assert empty_summary["expenses"] == "0.00"
 
     foreign_records = [
         ("/accounts", other_account["id"], "account"),
@@ -253,3 +264,116 @@ def test_crud_validation_errors_have_consistent_shape(client):
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
     assert response.json()["error"]["message"] == "Request validation failed"
+
+
+def test_transaction_filters_pagination_and_csv_export(client):
+    headers = create_user_headers(client, "reports@example.com")
+    account = client.post(
+        "/accounts",
+        headers=headers,
+        json={"name": "Main", "account_type": "bank"},
+    ).json()
+    food = client.post(
+        "/categories",
+        headers=headers,
+        json={"name": "Food", "category_type": "expense"},
+    ).json()
+    bills = client.post(
+        "/categories",
+        headers=headers,
+        json={"name": "Bills", "category_type": "expense"},
+    ).json()
+    salary = client.post(
+        "/categories",
+        headers=headers,
+        json={"name": "Salary", "category_type": "income"},
+    ).json()
+
+    entries = [
+        ("income", salary, "100.00"),
+        ("expense", food, "10.00"),
+        ("expense", food, "20.00"),
+        ("expense", food, "30.00"),
+        ("income", salary, "200.00"),
+        ("expense", food, "40.00"),
+        ("expense", bills, "50.00"),
+        ("expense", bills, "60.00"),
+        ("income", salary, "300.00"),
+        ("income", salary, "400.00"),
+    ]
+    for day, (transaction_type, category, amount) in enumerate(entries, start=1):
+        response = client.post(
+            "/transactions",
+            headers=headers,
+            json={
+                "account_id": account["id"],
+                "category_id": category["id"],
+                "amount": amount,
+                "transaction_type": transaction_type,
+                "occurred_at": f"2026-03-{day:02}T12:00:00Z",
+                "description": " =1+1" if day == 2 else f"transaction-{day}",
+            },
+        )
+        assert response.status_code == 201
+
+    page = client.get("/transactions?limit=3&offset=3", headers=headers).json()
+    assert page["total"] == 10
+    assert page["limit"] == 3
+    assert page["offset"] == 3
+    assert page["page"] == 2
+    assert page["total_pages"] == 4
+    assert len(page["items"]) == 3
+    assert page["items"][0]["occurred_at"].startswith("2026-03-07")
+
+    filtered = client.get(
+        "/transactions",
+        headers=headers,
+        params={
+            "start_date": "2026-03-02",
+            "end_date": "2026-03-04",
+            "category_id": food["id"],
+            "transaction_type": "expense",
+        },
+    ).json()
+    assert filtered["total"] == 3
+    assert len(filtered["items"]) == 3
+
+    invalid_range = client.get(
+        "/transactions?start_date=2026-03-05&end_date=2026-03-01",
+        headers=headers,
+    )
+    assert invalid_range.status_code == 422
+    assert client.get("/transactions?limit=0", headers=headers).status_code == 422
+
+    summary = client.get(
+        "/reports/monthly-summary?year=2026&month=3", headers=headers
+    ).json()
+    assert summary == {
+        "year": 2026,
+        "month": 3,
+        "income": "1000.00",
+        "expenses": "210.00",
+        "balance": "790.00",
+    }
+
+    spending = client.get(
+        "/reports/spending-by-category?start_date=2026-03-01&end_date=2026-03-07",
+        headers=headers,
+    ).json()
+    assert [(item["category_name"], item["total"]) for item in spending] == [
+        ("Food", "100.00"),
+        ("Bills", "50.00"),
+    ]
+
+    exported = client.get(
+        "/transactions/export",
+        headers=headers,
+        params={"category_id": food["id"], "transaction_type": "expense"},
+    )
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith("text/csv")
+    assert 'filename="transactions.csv"' in exported.headers["content-disposition"]
+    rows = list(csv.reader(StringIO(exported.text)))
+    assert rows[0][-1] == "description"
+    assert len(rows) == 5
+    assert any(row[-1] == "' =1+1" for row in rows[1:])

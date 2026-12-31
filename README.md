@@ -13,7 +13,7 @@ API de finanzas personales construida con FastAPI, PostgreSQL y SQLAlchemy.
 
 - Python 3.12 o superior
 - uv (https://docs.astral.sh/uv/)
-- Docker Compose
+- PostgreSQL 16 (local o con Docker Compose)
 
 ## Base de datos
 
@@ -53,6 +53,19 @@ colección, `GET /{id}`, `PATCH /{id}` y `DELETE /{id}`. Todas estas rutas requi
 las consultas y modificaciones se limitan al usuario autenticado. Las transacciones
 validan montos positivos y que la cuenta y la categoría pertenezcan al usuario.
 Los errores HTTP, de validación y de integridad usan una respuesta JSON consistente.
+
+La lista de transacciones acepta `start_date`, `end_date`, `category_id`,
+`transaction_type`, `limit` (1-100, predeterminado 20) y `offset` (predeterminado 0).
+Las fechas son inclusivas y se interpretan en UTC. La respuesta incluye `items`,
+`total`, `limit`, `offset`, `page` y `total_pages`. `GET /transactions/export` genera
+un CSV con los mismos filtros (sin paginación).
+
+Los reportes protegidos son:
+
+- `GET /reports/monthly-summary?year=2026&month=3`: ingresos, gastos y balance del
+  mes UTC.
+- `GET /reports/spending-by-category?start_date=2026-03-01&end_date=2026-03-31`:
+  gastos agrupados por categoría, con fechas inclusivas opcionales.
 
 ## Cómo ejecutarlo
 
