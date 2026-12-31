@@ -6,6 +6,7 @@ API de finanzas personales construida con FastAPI, PostgreSQL y SQLAlchemy.
 
 - Gestionar ingresos, gastos y categorías.
 - Modelar usuarios, cuentas, categorías y transacciones con migraciones Alembic.
+- Registrar usuarios e iniciar sesión con JWT.
 - Mantener calidad de código desde el primer commit (Ruff, pre-commit y tests).
 
 ## Requisitos
@@ -34,7 +35,16 @@ API de finanzas personales construida con FastAPI, PostgreSQL y SQLAlchemy.
    `postgresql+psycopg://<usuario>@localhost:5432/fintrack`
 4. Ejecuta `uv sync` y `uv run alembic upgrade head`.
 
-La configuración lee `DATABASE_URL` desde `.env`. No guardes credenciales reales en Git.
+La configuración lee `DATABASE_URL` y `SECRET_KEY` desde `.env`. Genera una clave con
+`openssl rand -hex 32` y guárdala como `SECRET_KEY` en `.env`; no guardes credenciales
+reales en Git.
+
+## Autenticación
+
+- `POST /auth/register`: registro con email y contraseña de al menos 8 caracteres.
+- `POST /auth/login`: recibe `username` (email) y `password` como formulario OAuth2 y
+  devuelve un JWT con expiración de 30 minutos.
+- `GET /auth/me`: ejemplo de ruta protegida; requiere `Authorization: Bearer <token>`.
 
 ## Cómo ejecutarlo
 

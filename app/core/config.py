@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,6 +8,8 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://fintrack:fintrack_dev@localhost:5432/fintrack"
     )
+    secret_key: SecretStr | None = Field(default=None, min_length=32)
+    access_token_expire_minutes: int = Field(default=30, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",
