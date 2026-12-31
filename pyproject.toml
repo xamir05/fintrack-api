@@ -1,9 +1,16 @@
 [project]
 name = "fintrack-api"
 version = "0.1.0"
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.13",
+    "email-validator>=2",
     "fastapi[standard]>=0.162.5",
+    "psycopg[binary]>=3.2",
+    "pwdlib[argon2]>=0.2",
+    "pydantic-settings>=2",
+    "pyjwt>=2.9",
+    "sqlalchemy>=2.0",
 ]
 
 [dependency-groups]
@@ -11,8 +18,21 @@ dev = [
     "httpx>=0.28.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--cov=app", "--cov-report=term-missing"]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
 
 [tool.ruff]
 line-length = 88
