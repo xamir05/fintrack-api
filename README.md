@@ -2,6 +2,8 @@
 
 API de finanzas personales construida con FastAPI, PostgreSQL y SQLAlchemy.
 
+[![CI](https://github.com/xamir05/fintrack-api/actions/workflows/ci.yml/badge.svg)](https://github.com/xamir05/fintrack-api/actions/workflows/ci.yml)
+
 ## Objetivos
 
 - Gestionar ingresos, gastos y categorías.
@@ -24,6 +26,22 @@ API de finanzas personales construida con FastAPI, PostgreSQL y SQLAlchemy.
     docker compose up -d db
     uv sync
     uv run alembic upgrade head
+
+### API y PostgreSQL con Docker Compose
+
+Configura `POSTGRES_PASSWORD` (se recomienda un valor hex generado con
+`openssl rand -hex 24`) y genera `SECRET_KEY` con `openssl rand -hex 32` en `.env`;
+luego ejecuta:
+
+    docker compose up --build
+
+La API queda en http://127.0.0.1:8000/docs. Compose espera a que PostgreSQL esté
+disponible, ejecuta las migraciones y arranca la API como usuario no-root. Si el puerto
+5432 ya está ocupado en tu Mac, configura `POSTGRES_PORT=5433` en `.env`; el contenedor
+de la API seguirá usando la red interna de Compose.
+
+`docker compose down` detiene los servicios y conserva los datos. `docker compose down
+-v` también elimina el volumen de PostgreSQL.
 
 ### PostgreSQL local en macOS (sin Docker)
 
@@ -81,3 +99,9 @@ La documentación interactiva queda en http://127.0.0.1:8000/docs
 Cada prueba usa una base SQLite temporal aislada con claves foráneas habilitadas; no
 necesita PostgreSQL activo. La suite genera un informe de cobertura y falla si baja del
 80%. La configuración aplica cobertura automáticamente también al ejecutar `uv run pytest`.
+
+## CI/CD
+
+GitHub Actions ejecuta Ruff y `pytest --cov` en cada push y pull request. Al integrar
+cambios en `main`, construye la imagen y la publica en GitHub Container Registry como
+`ghcr.io/xamir05/fintrack-api`.
